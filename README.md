@@ -3,6 +3,11 @@
 - [Live demo](https://autopilotops-rishavraj.netlify.app/)
 - [Production API documentation](https://autopilotops.onrender.com/docs)
 - [Passing engineering CI](https://github.com/rishavraj543256/autopilotops/actions/runs/46019601857)
+- [Production browser test and screenshot artifact](https://github.com/rishavraj543256/autopilotops/actions/runs/46022012161)
+
+![Production dashboard showing all four committed invoice stages and the verified Excel result](docs/production.jpg)
+
+Production reported Alembic revision `0001`. A live checkpointed run verified three invoices, two discrepancies, and a total of 157.75. Downloaded workbook bytes matched the stored SHA-256 digest. Production checks also covered cross-session denial, repeated approvals and rejections, the five-run quota, PDF text extraction, and inventory discrepancies. Chromium verified the browser download and checked for horizontal overflow at 390 pixels. The separate engineering CI job ran actual Ollama inference with `qwen2.5:0.5b`.
 
 The local invoice scenario uses deterministic planning and a read-only synthetic ERP. It normalizes invoice IDs, validates dates and monetary amounts, flags duplicates, and exports an Excel discrepancy report. The workflow reopens the workbook, verifies records and totals, and prints a SHA-256 digest. The CLI uses a fixed loopback endpoint and rejects redirects.
 
