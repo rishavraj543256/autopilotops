@@ -3,10 +3,10 @@ import re
 from datetime import date
 from decimal import Decimal
 
-import pymupdf
-
 
 def sample_pdf() -> bytes:
+    import pymupdf
+
     with pymupdf.open() as document:
         page = document.new_page()
         page.insert_text((56, 72), "Invoice ID: INV-025\nVendor: Alpine\nDate: 2026-10-04\nAmount: 125.50")
@@ -16,6 +16,8 @@ def sample_pdf() -> bytes:
 def extract_invoice_pdf(data: bytes) -> dict:
     if not data.startswith(b"%PDF-") or len(data) > 1_000_000:
         raise ValueError("Expected a PDF of at most 1 MB")
+    import pymupdf
+
     with pymupdf.open(stream=data, filetype="pdf") as document:
         if document.is_encrypted or not 1 <= len(document) <= 3:
             raise ValueError("Expected an unencrypted PDF with one to three pages")
