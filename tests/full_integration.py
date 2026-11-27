@@ -1,14 +1,31 @@
+import json
 import unittest
 from threading import Thread
 from wsgiref.simple_server import make_server
 
 from autopilotops.browser import fetch_with_browser
 from autopilotops.graph import build_graph
-from autopilotops.invoices import INSTRUCTION, SANDBOX_CSV
+from autopilotops.invoices import INSTRUCTION, PLAN, SANDBOX_CSV
+from autopilotops.planning import assisted_plan
 from autopilotops.sandbox import application
 
 
 class FullIntegration(unittest.TestCase):
+    def test_provider_plan_validation_without_model_inference(self):
+        class Provider:
+            def __init__(self, tools):
+                self.tools = tools
+
+            def propose(self, instruction):
+                return json.dumps({"tools": self.tools})
+
+        self.assertEqual(assisted_plan(INSTRUCTION, Provider(PLAN)), PLAN)
+        for payload in (["shell"], list(reversed(PLAN)), []):
+            with self.assertRaises(ValueError):
+                assisted_plan(INSTRUCTION, Provider(payload))
+        with self.assertRaises(ValueError):
+            assisted_plan(INSTRUCTION, Provider(PLAN), frozenset())
+
     def test_transient_fetch_retries_and_verifies(self):
         attempts = 0
 

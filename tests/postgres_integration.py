@@ -9,6 +9,26 @@ from autopilotops.invoices import INSTRUCTION
 
 
 class PostgresIntegration(unittest.TestCase):
+    def test_checkpoint_resume_and_artifact_gate(self):
+        with TestClient(app) as client:
+            token = client.post("/demo/sessions").json()["token"]
+            headers = {"Authorization": f"Bearer {token}"}
+            item = client.post("/demo/runs/checkpointed-invoice",
+                               json={"instruction": INSTRUCTION}, headers=headers)
+            self.assertEqual(item.status_code, 201)
+            path = "/demo/runs/" + item.json()["id"]
+            stages = []
+            for stage in ("download", "validate", "export", "verify"):
+                if stage == "verify":
+                    self.assertEqual(client.get(path + "/report", headers=headers).status_code, 404)
+                result = client.post(path + "/resume", headers=headers).json()
+                stages.append(stage)
+                self.assertEqual(client.get(path, headers=headers).json()["completed"], stages)
+                self.assertEqual(result["completed"], stages)
+            self.assertEqual(result["verification"]["total"], "157.75")
+            self.assertEqual(client.post(path + "/resume", headers=headers).json(), result)
+            self.assertTrue(client.get(path + "/report", headers=headers).content.startswith(b"PK"))
+
     def test_workbook_isolation_and_idempotent_approval(self):
         with TestClient(app) as client:
             def session():

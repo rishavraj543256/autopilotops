@@ -16,7 +16,11 @@ The invoice endpoint runs LangGraph against an in-process synthetic fixture and 
 
 Sessions expire after one hour, permit five runs each, and are capped at 50 active sessions. Artifact access is session-scoped. Expired records are removed when new sessions are admitted. No user-provided URL or executable tool instruction is supported.
 
-Durable per-node checkpoint resume, LLM planning, CV/OCR, Excel order ingestion, PDF and inventory workflows, the dashboard, and public hosting are pending.
+For a resumable invoice run, create it through `POST /demo/runs/checkpointed-invoice` and advance it with `POST /demo/runs/{id}/resume`. Each call commits one stage to PostgreSQL. A completed run returns its existing result on replay. The Excel download opens only after verification. This API path uses bounded application checkpoints. The separate Chromium path uses LangGraph.
+
+The local CLI accepts `--ollama-model <installed-model>` to call an existing loopback Ollama server. The structured response may select the fixed invoice plan or be rejected. The registry checks exact tool order and permissions. CI tests the provider contract with fixtures. Live model execution remains unverified.
+
+CV/OCR, Excel order ingestion, PDF and inventory workflows, the dashboard, and public hosting are pending.
 
 ### Offline benchmark
 

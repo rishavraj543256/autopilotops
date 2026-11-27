@@ -3,6 +3,7 @@ import hashlib
 import os
 import secrets
 import time
+from decimal import Decimal
 from dataclasses import asdict
 from functools import lru_cache
 from typing import Literal
@@ -14,7 +15,7 @@ from sqlalchemy import JSON, ForeignKey, LargeBinary, String, create_engine, del
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from autopilotops.graph import build_graph
-from autopilotops.invoices import SANDBOX_CSV, plan
+from autopilotops.invoices import SANDBOX_CSV, Audit, audit, plan, verify_report, write_report
 
 
 class Base(DeclarativeBase):
@@ -143,6 +144,57 @@ def run_invoice(body: PlanRequest, identity: str = Depends(owner), db: Session =
     return response(execution)
 
 
+@app.post("/demo/runs/checkpointed-invoice", status_code=201)
+def queue_invoice(body: PlanRequest, identity: str = Depends(owner), db: Session = Depends(database)):
+    try:
+        selected = plan(body.instruction)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    consume(db, identity)
+    execution = Run(id=secrets.token_hex(16), owner=identity, status="pending",
+                    details={"planning_mode": "deterministic",
+                             "execution_mode": "checkpointed synthetic fixture",
+                             "tools": [tool.value for tool in selected], "completed": []})
+    db.add(execution)
+    db.commit()
+    return response(execution)
+
+
+@app.post("/demo/runs/{run_id}/resume")
+def resume_invoice(run_id: str, identity: str = Depends(owner), db: Session = Depends(database)):
+    """Advance one committed stage, serializing concurrent requests for the same run."""
+    execution = get_owned_run(db, identity, run_id, lock=True)
+    details = dict(execution.details)
+    if details.get("execution_mode") != "checkpointed synthetic fixture":
+        raise HTTPException(409, "Run does not support checkpoint resumption")
+    if execution.status == "completed":
+        return response(execution)
+    completed = details["completed"]
+    if not completed:
+        details["source"] = SANDBOX_CSV
+        stage = "download"
+    elif completed == ["download"]:
+        result = audit(details["source"].encode())
+        details["validation"] = {"accepted": result.accepted, "discrepancies": result.discrepancies,
+                                 "total": str(result.total)}
+        stage = "validate"
+    else:
+        snapshot = details["validation"]
+        result = Audit(tuple(map(tuple, snapshot["accepted"])), tuple(map(tuple, snapshot["discrepancies"])),
+                       Decimal(snapshot["total"]))
+        if completed == ["download", "validate"]:
+            execution.artifact = write_report(result)
+            stage = "export"
+        else:
+            details["verification"] = asdict(verify_report((execution.artifact, result)))
+            stage = "verify"
+            execution.status = "completed"
+    details["completed"] = [*completed, stage]
+    execution.details = details
+    db.commit()
+    return response(execution)
+
+
 @app.post("/demo/runs/order", status_code=201)
 def request_order(body: OrderRequest, identity: str = Depends(owner), db: Session = Depends(database)):
     consume(db, identity)
@@ -185,7 +237,7 @@ def get_run(run_id: str, identity: str = Depends(owner), db: Session = Depends(d
 @app.get("/demo/runs/{run_id}/report")
 def download(run_id: str, identity: str = Depends(owner), db: Session = Depends(database)):
     execution = get_owned_run(db, identity, run_id)
-    if execution.artifact is None:
+    if execution.artifact is None or execution.status != "completed":
         raise HTTPException(404, "Report not found")
     return Response(execution.artifact,
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

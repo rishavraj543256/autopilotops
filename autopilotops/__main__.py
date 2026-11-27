@@ -24,18 +24,27 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--instruction", default=INSTRUCTION)
     parser.add_argument("--browser", action="store_true", help="Use the LangGraph and Chromium engineering path")
+    parser.add_argument("--ollama-model", help="Use optional loopback Ollama to select an approved plan")
     options = parser.parse_args()
+    instruction = options.instruction
+    mode = "deterministic"
+    if options.ollama_model:
+        from autopilotops.planning import Ollama, assisted_plan
+
+        assisted_plan(instruction, Ollama(options.ollama_model))
+        instruction = INSTRUCTION
+        mode = "local Ollama"
     if options.browser:
         from autopilotops.browser import fetch_with_browser
         from autopilotops.graph import build_graph
 
-        state = build_graph(fetch_with_browser).invoke({"instruction": options.instruction})
+        state = build_graph(fetch_with_browser).invoke({"instruction": instruction})
         workbook, evidence = state["workbook"], state["verification"]
     else:
-        workbook, evidence = execute(plan(options.instruction), fetch_sandbox, DEMO_PERMISSIONS)
+        workbook, evidence = execute(plan(instruction), fetch_sandbox, DEMO_PERMISSIONS)
     with Path("invoice-discrepancies.xlsx").open("xb") as output:
         output.write(workbook)
-    print(json.dumps(asdict(evidence), indent=2))
+    print(json.dumps({"planning_mode": mode, **asdict(evidence)}, indent=2))
 
 
 if __name__ == "__main__":
