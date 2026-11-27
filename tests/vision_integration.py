@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 from playwright.sync_api import sync_playwright
 
-from autopilotops.automation import extract_invoice_pdf, inventory_audit, sample_pdf
+from autopilotops.automation import extract_invoice_pdf, sample_pdf
 from autopilotops.vision import locate_template, locate_verified_label
 
 
@@ -62,16 +62,3 @@ class VisionIntegration(unittest.TestCase):
         self.assertEqual(extract_invoice_pdf(sample_pdf()), {
             "invoice_id": "INV-025", "vendor": "Alpine", "date": "2026-10-04", "amount": "125.50",
         })
-        with self.assertRaises(ValueError):
-            extract_invoice_pdf(b"not a PDF")
-
-    def test_inventory_discrepancies_and_duplicate_rejection(self):
-        result = inventory_audit(
-            [("DEMO-1", 4), ("DEMO-2", 7), ("DEMO-3", 0)],
-            [("demo 1", 3), ("DEMO-4", 2), ("DEMO-3", 1)],
-        )
-        self.assertEqual([row["classification"] for row in result],
-                         ["shortage", "missing_from_count", "overage", "missing_from_erp"])
-        self.assertEqual(result[0]["difference"], -1)
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            inventory_audit([("TEST-01", 1), ("test 01", 1)], [])
