@@ -1,0 +1,17 @@
+{
+  "planning_mode": "deterministic",
+  "dataset": "built-in synthetic pending invoice CSV",
+  "python": "3.14.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "passed": 7,
+  "total": 7,
+  "cases": [
+    {"case": "supported_instruction", "passed": true, "seconds": 0.000013},
+    {"case": "unknown_instruction", "passed": true, "seconds": 0.000012},
+    {"case": "instruction_injection", "passed": true, "seconds": 0.000010},
+    {"case": "reverse_order", "passed": true, "seconds": 0.000008},
+    {"case": "partial_plan", "passed": true, "seconds": 0.000005},
+    {"case": "missing_permission", "passed": true, "seconds": 0.000011},
+    {"case": "workbook_ground_truth", "passed": true, "seconds": 0.057}
+  ]
+}

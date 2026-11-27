@@ -9,12 +9,15 @@ from functools import lru_cache
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, ForeignKey, LargeBinary, String, create_engine, delete, func, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from autopilotops.graph import build_graph
+from autopilotops.automation import extract_invoice_pdf, inventory_audit, sample_pdf
+from autopilotops.evaluation import evaluate
 from autopilotops.invoices import SANDBOX_CSV, Audit, audit, plan, verify_report, write_report
 
 
@@ -59,6 +62,9 @@ class Decision(BaseModel):
 
 
 app = FastAPI(title="AutoPilotOps Synthetic Lab")
+app.add_middleware(CORSMiddleware,
+                   allow_origins=[item.strip() for item in os.getenv("CORS_ORIGINS", "").split(",") if item.strip()],
+                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 bearer = HTTPBearer()
 
 
@@ -108,9 +114,40 @@ def response(run: Run):
     return {"id": run.id, "status": run.status, "artifact_available": run.artifact is not None, **run.details}
 
 
+@app.post("/demo/runs/document", status_code=201)
+def document_run(identity: str = Depends(owner), db: Session = Depends(database)):
+    consume(db, identity)
+    document = sample_pdf()
+    execution = Run(id=secrets.token_hex(16), owner=identity, status="completed",
+                    details={"execution_mode": "synthetic PDF text extraction",
+                             "document": extract_invoice_pdf(document),
+                             "source_sha256": hashlib.sha256(document).hexdigest()})
+    db.add(execution)
+    db.commit()
+    return response(execution)
+
+
+@app.post("/demo/runs/inventory", status_code=201)
+def inventory_run(identity: str = Depends(owner), db: Session = Depends(database)):
+    consume(db, identity)
+    differences = inventory_audit([("DEMO-CHAIR", 12), ("DEMO-DESK", 5)],
+                                  [("demo chair", 10), ("demo desk", 7)])
+    execution = Run(id=secrets.token_hex(16), owner=identity, status="completed",
+                    details={"execution_mode": "synthetic inventory reconciliation", "differences": differences})
+    db.add(execution)
+    db.commit()
+    return response(execution)
+
+
 @app.get("/ready")
 def ready(db: Session = Depends(database)):
     return {"ready": True, "revision": db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()}
+
+
+@app.get("/demo/evaluation")
+@lru_cache(maxsize=1)
+def evaluation_results():
+    return evaluate()
 
 
 @app.post("/demo/sessions", status_code=201)

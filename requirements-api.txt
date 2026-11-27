@@ -5,3 +5,4 @@ SQLAlchemy==2.0.41
 psycopg[binary]==3.2.9
 alembic==1.16.2
 uvicorn==0.34.3
+PyMuPDF==1.26.7

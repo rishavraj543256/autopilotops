@@ -1,6 +1,21 @@
 name: Invoice workflow
 on: [push, pull_request]
 jobs:
+  containers:
+    runs-on: ubuntu-24.04
+    env:
+      POSTGRES_PASSWORD: ci-local-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose up --build --detach
+      - run: |
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8000/ready | grep -q '"revision":"0001"'; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs api
+          exit 1
   postgres:
     runs-on: ubuntu-24.04
     services:
@@ -33,3 +48,18 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s tests -v
       - run: python -m unittest discover -s tests -p full_integration.py -v
+      - run: python -m pip install -r requirements-vision.txt
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: python -m unittest discover -s tests -p vision_integration.py -v
+  ollama:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-api.txt
+      - run: docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.13.5
+      - run: docker exec ollama ollama pull qwen2.5:0.5b
+      - run: python -m unittest discover -s tests -p ollama_integration.py -v

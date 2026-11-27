@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: autopilotops
+      POSTGRES_USER: autopilotops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a local URL-safe password}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "autopilotops"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - postgres:/var/lib/postgresql/data
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://autopilotops:${POSTGRES_PASSWORD}@db/autopilotops
+      CORS_ORIGINS: http://localhost:5173
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres:
