@@ -1,5 +1,9 @@
 # AutoPilotOps
 
+- [Live demo](https://autopilotops-rishavraj.netlify.app/)
+- [Production API documentation](https://autopilotops.onrender.com/docs)
+- [Passing engineering CI](https://github.com/rishavraj543256/autopilotops/actions/runs/46019601857)
+
 The local invoice scenario uses deterministic planning and a read-only synthetic ERP. It normalizes invoice IDs, validates dates and monetary amounts, flags duplicates, and exports an Excel discrepancy report. The workflow reopens the workbook, verifies records and totals, and prints a SHA-256 digest. The CLI uses a fixed loopback endpoint and rejects redirects.
 
 Install dependencies with `python -m pip install -r requirements.txt`. Run `python -m autopilotops.sandbox` in one terminal and `python -m autopilotops` in another. The command creates `invoice-discrepancies.xlsx` in the current directory. It refuses to overwrite an existing report.
