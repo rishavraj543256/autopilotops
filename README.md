@@ -8,7 +8,15 @@ Run `python -m unittest discover -s tests -v`.
 
 The current planner accepts one supported instruction. The engineering integration uses LangGraph with a dedicated Chromium context and a fixed allowlist for the loopback ERP. Install `requirements-full.txt`, run `python -m playwright install chromium`, then run `python -m unittest discover -s tests -p full_integration.py -v` to exercise that path. The basic CLI uses HTTP.
 
-Persistent execution state, approvals, additional scenarios, the web dashboard, and public hosting are pending.
+### Database-backed API
+
+Install `requirements-api.txt`, set `DATABASE_URL` to a dedicated PostgreSQL database using the `postgresql+psycopg://` scheme, run `alembic upgrade head`, then start `uvicorn autopilotops.api:app`. Swagger is available at `/docs`.
+
+The invoice endpoint runs LangGraph against an in-process synthetic fixture and persists execution evidence and the verified workbook. The local Chromium path remains separate. Synthetic purchase orders use a five-minute approval window and are stored only after approval. One transaction locks the session and pending run, validates the exact action, and writes one order per run. Repeat decisions return the previous result.
+
+Sessions expire after one hour, permit five runs each, and are capped at 50 active sessions. Artifact access is session-scoped. Expired records are removed when new sessions are admitted. No user-provided URL or executable tool instruction is supported.
+
+Durable per-node checkpoint resume, LLM planning, CV/OCR, Excel order ingestion, PDF and inventory workflows, the dashboard, and public hosting are pending.
 
 ### Offline benchmark
 

@@ -4,11 +4,26 @@ from wsgiref.simple_server import make_server
 
 from autopilotops.browser import fetch_with_browser
 from autopilotops.graph import build_graph
-from autopilotops.invoices import INSTRUCTION
+from autopilotops.invoices import INSTRUCTION, SANDBOX_CSV
 from autopilotops.sandbox import application
 
 
 class FullIntegration(unittest.TestCase):
+    def test_transient_fetch_retries_and_verifies(self):
+        attempts = 0
+
+        def fetch():
+            nonlocal attempts
+            attempts += 1
+            if attempts < 3:
+                raise TimeoutError("controlled timeout")
+            return SANDBOX_CSV.encode()
+
+        result = build_graph(fetch).invoke({"instruction": INSTRUCTION})
+        self.assertEqual(attempts, 3)
+        self.assertEqual([item["delay"] for item in result["recovery"]], [0.05, 0.1])
+        self.assertEqual(result["verification"].total, "157.75")
+
     def test_real_chromium_download_and_langgraph_workbook(self):
         with make_server("127.0.0.1", 8765, application) as server:
             thread = Thread(target=server.serve_forever, daemon=True)

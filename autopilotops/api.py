@@ -136,6 +136,7 @@ def run_invoice(body: PlanRequest, identity: str = Depends(owner), db: Session =
     execution = Run(id=secrets.token_hex(16), owner=identity, status="completed",
                     details={"planning_mode": "deterministic", "execution_mode": "in-process synthetic fixture",
                              "tools": [tool.value for tool in selected], "completed": state["completed"],
+                             "recovery": state["recovery"],
                              "verification": asdict(state["verification"])}, artifact=state["workbook"])
     db.add(execution)
     db.commit()
