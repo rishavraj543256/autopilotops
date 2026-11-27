@@ -1,0 +1,7 @@
+-r requirements.txt
+langgraph==0.6.11
+fastapi==0.115.12
+SQLAlchemy==2.0.41
+psycopg[binary]==3.2.9
+alembic==1.16.2
+uvicorn==0.34.3
